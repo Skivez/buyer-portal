@@ -1,0 +1,56 @@
+name: Check buyer portal
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      DATABASE_URL: postgres://buyer:buyer@127.0.0.1:5432/buyer
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: buyer
+          POSTGRES_PASSWORD: buyer
+          POSTGRES_DB: buyer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U buyer -d buyer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run db:migrate && npm run db:seed
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Test the JSON demo
+        run: npm run test:e2e
+        env:
+          DATA_SOURCE: demo
+      - name: Test the PostgreSQL deployment
+        run: npm run test:e2e
+        env:
+          DATA_SOURCE: postgres

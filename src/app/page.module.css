@@ -1,0 +1,27 @@
+.footer {
+  padding: 24px 12px 32px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.message {
+  max-width: 480px;
+  display: grid;
+  gap: 16px;
+  margin: 15vh auto;
+  padding: 32px;
+  text-align: center;
+}
+
+.message h1 {
+  font-size: 24px;
+}
+.message p {
+  color: var(--text);
+}
+.message a,
+.message button {
+  color: var(--blue-ink);
+  font-weight: 600;
+}
