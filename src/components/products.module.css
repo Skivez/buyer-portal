@@ -396,14 +396,11 @@ td.sum {
   }
   .table .item .shipping .mobile {
     display: inline;
-    margin-right: 6px;
+    margin-right: 3px;
   }
   .after {
     display: inline;
     color: inherit;
-  }
-  .after::before {
-    content: " ";
   }
   .table .item .unknown {
     font-size: 13px;

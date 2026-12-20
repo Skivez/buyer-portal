@@ -19,7 +19,7 @@ export default async function OrderPage({ searchParams }: PageProps<"/">) {
       <main className="container">
         <OrderHeading number={order.number} scenario={scenario} />
         <Overview order={order} />
-        <Products key={scenario} items={order.items} />
+        <Products key={scenario} items={order.items} stage={order.stage} />
       </main>
       <footer className={`container ${styles.footer}`}>
         Учебный кабинет. Реквизиты вымышлены, счёт не предназначен для оплаты.

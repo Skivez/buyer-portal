@@ -25,8 +25,10 @@ test("shows each request next to its offer, prices, shipment and payer", async (
         const price = (value! / 100).toLocaleString("ru-RU") + " ₽";
         await expect(row.locator("td").nth(column)).toContainText(price);
       }
-      await expect(row).toContainText(item.shippingEta!.replace("-", "–").split(" после ")[0]!);
-      await expect(row).toContainText("после оплаты");
+      const eta = item.shippingEta!.replace("-", "–");
+      const shipping = row.locator("td").last();
+      await expect(shipping).toContainText(eta);
+      await expect(shipping).toContainText(eta, { useInnerText: true });
     } else {
       await expect(row).toContainText("В подборе");
       await expect(row).not.toContainText("₽");
@@ -75,24 +77,29 @@ test("filters and searches both names and SKU without changing the order total",
   await search.fill("Sinikon");
   await expect(page.getByText("Товары не найдены")).toBeVisible();
   await page.getByRole("button", { name: /Сбросить/ }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(10);
   for (const term of ["Sinikon", "Ду110, 3", "demo001", "110x3.2"]) {
     await search.fill(term);
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("DEMO-001");
   }
   await page.getByRole("button", { name: "Очистить поиск" }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
   await page.getByRole("button", { name: /Подобраны/ }).click();
   await expect(rows).toHaveCount(9);
   await expect(page.getByText("131 786 ₽", { exact: true }).first()).toBeVisible();
 });
 
 test("previews the complete workflow without mutating the original order", async ({ page }) => {
-  for (const [name, title, payment] of [
-    ["Заявка принята", "Заявка принята", "Счёт ещё не выставлен"],
-    ["Идёт подбор", "Подбираем товары", "Счёт ещё не выставлен"],
-    ["Предложение готово", "Предложение готово", "Не оплачен"],
-    ["Заказ отгружен", "Заказ отгружен", "Оплачен"],
-    ["Частичный счёт", "Подбираем товары", "Не оплачен"],
+  for (const [name, title, payment, rowLabel, unmatched, stage] of [
+    ["Заявка принята", "Заявка принята", "Счёт ещё не выставлен", "Ожидает подбора", 10, 0],
+    ["Идёт подбор", "Подбираем товары", "Счёт ещё не выставлен", "В подборе", 5, 1],
+    ["Предложение готово", "Предложение готово", "Не оплачен", "Нет в наличии", 1, 2],
+    ["Заказ отгружен", "Заказ отгружен", "Оплачен", "Нет в наличии", 1, 3],
+    ["Частичный счёт", "Подбираем товары", "Не оплачен", "В подборе", 1, 1],
   ] as const) {
     await page.getByRole("button", { name: "Демо-сценарии" }).click();
     await page.getByRole("menuitemradio", { name: new RegExp(name) }).click();
@@ -101,10 +108,36 @@ test("previews the complete workflow without mutating the original order", async
     await expect(page.getByRole("link", { name: /Скачать счёт/ })).toHaveCount(
       payment.startsWith("Счёт") ? 0 : 1,
     );
+    const steps = page.getByRole("list", { name: "Этапы заявки" }).getByRole("listitem");
+    await expect(steps.nth(stage)).toHaveAttribute("aria-current", "step");
     await expect(page.locator('[aria-current="step"]')).toHaveCount(1);
+    await expect(page.locator("tbody tr").filter({ hasText: rowLabel })).toHaveCount(unmatched);
+    await expect(page.locator("tbody tr").filter({ hasText: "₽" })).toHaveCount(10 - unmatched);
+    if (unmatched === 10) await expect(page.locator("main")).not.toContainText("₽");
+    else
+      await expect(page.locator("main")).toContainText(unmatched === 5 ? "60 614 ₽" : "131 786 ₽");
   }
   await page.reload();
   await expect(page.getByText("Подобрано 9 из 10", { exact: true })).toBeVisible();
+});
+
+test("can switch scenarios by keyboard and clears the previous selection", async ({ page }) => {
+  await page.getByRole("button", { name: /В подборе/ }).click();
+  await page.getByRole("textbox").fill("Тройник");
+  const menu = page.getByRole("button", { name: "Демо-сценарии" });
+  await menu.press("Enter");
+  const options = page.getByRole("menuitemradio");
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(options.last()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Заказ отгружен" })).toBeVisible();
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole("textbox")).toHaveValue("");
+  await expect(page.locator("tbody tr")).toHaveCount(10);
+  await expect(page.getByRole("button", { name: /Нет в наличии/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Оплачен", { exact: true })).toBeVisible();
 });
 
 test("is readable without horizontal page scrolling", async ({ page }) => {

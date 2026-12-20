@@ -2,9 +2,9 @@
 
 import { totals } from "@/domain/totals";
 import { ArrowRight, Clock3, PackageX, Search, SearchX, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { money, positions, shipping } from "@/domain/format";
-import { type Item } from "@/domain/order";
+import type { Item, Stage } from "@/domain/order";
 import s from "./products.module.css";
 
 type Filter = "all" | Item["status"];
@@ -25,17 +25,20 @@ function normalize(text: string) {
 }
 
 function Shipping({ eta }: { eta: string | null }) {
-  const [time, after] = shipping(eta).split(" после ");
+  const label = shipping(eta);
+  const split = label.indexOf(" после ");
+  if (split === -1) return label;
   return (
     <>
-      {time}
-      {after && <span className={s.after}>после {after}</span>}
+      {label.slice(0, split)}
+      <span className={s.after}>{label.slice(split)}</span>
     </>
   );
 }
 
-function Product({ item }: { item: Item }) {
+function Product({ item, stage }: { item: Item; stage: Stage }) {
   const pending = item.status === "pending";
+  const pendingLabel = stage === "received" ? "Ожидает подбора" : "В подборе";
   return (
     <tr className={s.item} data-state={item.status}>
       <td className={s.number}>
@@ -57,7 +60,7 @@ function Product({ item }: { item: Item }) {
         ) : (
           <span className={s.unmatched}>
             {pending ? <Clock3 size={15} /> : <PackageX size={15} />}
-            {pending ? "В подборе" : "Нет в наличии"}
+            {pending ? pendingLabel : "Нет в наличии"}
           </span>
         )}
       </td>
@@ -76,7 +79,7 @@ function Product({ item }: { item: Item }) {
             {money(item.lineTotalKopecks)}
           </td>
           <td className={s.shipping}>
-            <span className={s.mobile}>Отгрузка</span>
+            <span className={s.mobile}>Отгрузка </span>
             <Shipping eta={item.shippingEta} />
           </td>
         </>
@@ -89,9 +92,10 @@ function Product({ item }: { item: Item }) {
   );
 }
 
-export function Products({ items }: { items: Item[] }) {
+export function Products({ items, stage }: { items: Item[]; stage: Stage }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const { processedCount, totalCount, totalKopecks } = totals(items);
   const pending = items.filter((item) => item.status === "pending").length;
   const counts = {
@@ -109,9 +113,14 @@ export function Products({ items }: { items: Item[] }) {
       ),
   );
 
+  function clearSearch() {
+    setSearch("");
+    searchInput.current?.focus();
+  }
+
   function reset() {
     setFilter("all");
-    setSearch("");
+    clearSearch();
   }
 
   return (
@@ -131,6 +140,7 @@ export function Products({ items }: { items: Item[] }) {
         <div className={s.search} role="search">
           <Search size={17} />
           <input
+            ref={searchInput}
             type="text"
             inputMode="search"
             placeholder="Найти товар"
@@ -139,7 +149,7 @@ export function Products({ items }: { items: Item[] }) {
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button aria-label="Очистить поиск" onClick={() => setSearch("")}>
+            <button aria-label="Очистить поиск" onClick={clearSearch}>
               <X size={17} />
             </button>
           )}
@@ -177,7 +187,7 @@ export function Products({ items }: { items: Item[] }) {
           </thead>
           <tbody>
             {visible.map((item) => (
-              <Product key={item.id} item={item} />
+              <Product key={item.id} item={item} stage={stage} />
             ))}
           </tbody>
         </table>
