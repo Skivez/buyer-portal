@@ -10,7 +10,7 @@ next-env.d.ts
 # Local configuration and tooling
 .env*
 !.env.example
-.vercel/
+.vercel
 .idea/
 .vscode/
 .DS_Store

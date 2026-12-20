@@ -1,0 +1,10 @@
+# Upload only files used at build time or by the server.
+/*
+!/src
+!/public
+!/data
+!/package.json
+!/package-lock.json
+!/next.config.ts
+!/tsconfig.json
+!/vercel.json
